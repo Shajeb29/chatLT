@@ -1,0 +1,111 @@
+{
+  "entities": {
+    "ChatThread": {
+      "title": "ChatThread",
+      "description": "A user-owned AI conversation thread stored under the user's namespace.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the chat owner."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short display title of the conversation (1 to 120 chars)."
+        },
+        "languageCode": {
+          "type": "string",
+          "enum": ["auto", "en", "bn"],
+          "description": "Preferred response language hint for this thread."
+        },
+        "lastMessagePreview": {
+          "type": "string",
+          "description": "Truncated preview of the latest message (up to 300 chars)."
+        },
+        "messageCount": {
+          "type": "integer",
+          "description": "Total number of persisted messages in the thread."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the thread was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the thread was last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "languageCode",
+        "lastMessagePreview",
+        "messageCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "An individual message inside a chat thread.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the message owner."
+        },
+        "chatId": {
+          "type": "string",
+          "description": "Parent chat thread document ID."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"],
+          "description": "Message author role."
+        },
+        "text": {
+          "type": "string",
+          "description": "Message content (1 to 40000 chars)."
+        },
+        "webSearchUsed": {
+          "type": "boolean",
+          "description": "Whether live web search grounded this message."
+        },
+        "sources": {
+          "type": "array",
+          "description": "Up to 10 formatted citation entries (Title|URL)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the message was created (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "chatId",
+        "role",
+        "text",
+        "webSearchUsed",
+        "sources",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/chats/{chatId}": {
+      "schema": {
+        "$ref": "#/entities/ChatThread"
+      },
+      "description": "User-scoped AI conversation threads."
+    },
+    "/users/{userId}/chats/{chatId}/messages/{messageId}": {
+      "schema": {
+        "$ref": "#/entities/ChatMessage"
+      },
+      "description": "Ordered messages belonging to a user's chat thread."
+    }
+  }
+}

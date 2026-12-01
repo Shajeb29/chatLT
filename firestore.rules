@@ -1,0 +1,130 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string &&
+             id.size() >= 1 &&
+             id.size() <= 128 &&
+             id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidChatThread(data) {
+      return data.userId is string &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             data.userId == request.auth.uid &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 120 &&
+             data.languageCode is string &&
+             data.languageCode in ['auto', 'en', 'bn'] &&
+             data.lastMessagePreview is string &&
+             data.lastMessagePreview.size() <= 300 &&
+             data.messageCount is int &&
+             data.messageCount >= 0 &&
+             data.messageCount <= 10000;
+    }
+
+    function isValidChatMessage(data) {
+      return data.userId is string &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             data.userId == request.auth.uid &&
+             data.chatId is string &&
+             isValidId(data.chatId) &&
+             data.role is string &&
+             data.role in ['user', 'assistant'] &&
+             data.text is string &&
+             data.text.size() >= 1 &&
+             data.text.size() <= 40000 &&
+             data.webSearchUsed is bool &&
+             data.sources is list &&
+             data.sources.size() <= 10 &&
+             (data.sources.size() == 0 || data.sources[0] is string);
+    }
+
+    match /users/{userId}/chats/{chatId} {
+      allow get: if isOwner(userId) && isValidId(chatId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(chatId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'title', 'languageCode',
+                         'lastMessagePreview', 'messageCount',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'title', 'languageCode',
+                         'lastMessagePreview', 'messageCount',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidChatThread(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(chatId) &&
+                       isValidChatThread(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title', 'languageCode', 'lastMessagePreview', 'messageCount', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(chatId);
+
+      match /messages/{messageId} {
+        allow get: if isOwner(userId) && isValidId(chatId) && isValidId(messageId);
+        allow list: if isOwner(userId) && isValidId(chatId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(chatId) &&
+                         isValidId(messageId) &&
+                         incoming().chatId == chatId &&
+                         incoming().keys().hasAll([
+                           'userId', 'chatId', 'role', 'text',
+                           'webSearchUsed', 'sources', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'chatId', 'role', 'text',
+                           'webSearchUsed', 'sources', 'createdAt'
+                         ]) &&
+                         incoming().createdAt is timestamp &&
+                         incoming().createdAt <= request.time &&
+                         isValidChatMessage(incoming()) &&
+                         existsAfter(/databases/$(database)/documents/users/$(userId)/chats/$(chatId));
+
+        allow update: if false;
+
+        allow delete: if isOwner(userId) && isValidId(chatId) && isValidId(messageId);
+      }
+    }
+  }
+}

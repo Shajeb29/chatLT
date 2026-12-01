@@ -1,0 +1,6 @@
+{
+  "name": "chatLT",
+  "description": "Multilingual Gemini AI assistant with chat history, live web search integration, and cryptocurrency market analysis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
